@@ -142,6 +142,36 @@ function bootApp() {
     initMinimalCursor();
     initCMD_K();
     initTerminal();
+    initRevealAnimations();
+    initPointerGlow();
+}
+
+function initRevealAnimations() {
+    const items = document.querySelectorAll('[data-reveal]');
+    if (!items.length) return;
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('is-visible');
+                observer.unobserve(entry.target);
+            }
+        });
+    }, { threshold: 0.12 });
+
+    items.forEach((item, index) => {
+        item.style.setProperty('--reveal-delay', `${Math.min(index * 80, 240)}ms`);
+        observer.observe(item);
+    });
+}
+
+function initPointerGlow() {
+    if (window.matchMedia('(pointer: coarse)').matches) return;
+
+    window.addEventListener('pointermove', (event) => {
+        document.documentElement.style.setProperty('--pointer-x', `${event.clientX}px`);
+        document.documentElement.style.setProperty('--pointer-y', `${event.clientY}px`);
+    }, { passive: true });
 }
 
 function initLenis() {
@@ -450,7 +480,11 @@ function initActivityLog() {
             const events = await res.json();
             
             // Find the most recent PushEvent
-            const pushEvent = events.find(event => event.type === 'PushEvent');
+            const pushEvent = events.find(event =>
+                event.type === 'PushEvent' &&
+                Array.isArray(event.payload?.commits) &&
+                event.payload.commits.length > 0
+            );
             
             if (pushEvent && pushEvent.payload && pushEvent.payload.commits.length > 0) {
                 const latestCommit = pushEvent.payload.commits[pushEvent.payload.commits.length - 1];
@@ -468,55 +502,26 @@ function initActivityLog() {
                 }
 
                 // Update UI safely
-                repoEl.textContent = sanitizeHTML(repoName);
-                commitEl.textContent = sanitizeHTML(latestCommit.message.split('\\n')[0]);
+                repoEl.textContent = repoName;
+                commitEl.textContent = latestCommit.message.split('\n')[0];
                 timeEl.textContent = timeString;
             } else {
                 repoEl.textContent = 'safraeel-portfolio';
-                commitEl.textContent = 'Refactored to premium UI architecture';
-                timeEl.textContent = 'Recently';
+                commitEl.textContent = 'No recent public push activity';
+                timeEl.textContent = 'GitHub public events';
             }
         } catch (error) {
             console.error('GitHub API error:', error);
-            // Fallback graceful degradation UI
             repoEl.textContent = 'safraeel-portfolio';
-            commitEl.textContent = 'Shipped major performance updates';
-            timeEl.textContent = 'Recently';
+            commitEl.textContent = 'GitHub activity is unavailable';
+            timeEl.textContent = 'Try again later';
         }
     }
 
-    // --- SPOTIFY HEARTBEAT SIMULATION ---
-    // Note: A real Spotify integration requires an OAuth backend. 
-    // This is a front-end simulation showing how the UI acts when connected to a realtime listener API.
-    function simulateSpotifyPulse() {
-        const trackEl = document.getElementById('spotify-track');
-        const artistEl = document.getElementById('spotify-artist');
-        
-        // Let's pretend the API returns this array of current vibes
-        const vibes = [
-            { track: "Starboy", artist: "The Weeknd" },
-            { track: "Midnight City", artist: "M83" },
-            { track: "Nightcall", artist: "Kavinsky" },
-            { track: "Blinding Lights", artist: "The Weeknd" }
-        ];
-        
-        // Randomly pick one to simulate real-time API return
-        const currentVibe = vibes[Math.floor(Math.random() * vibes.length)];
-        
-        if (trackEl && artistEl) {
-            trackEl.textContent = currentVibe.track;
-            artistEl.textContent = currentVibe.artist;
-        }
-    }
-
-    // Initialize Heartbeats
+    // Initialize the live GitHub activity card after the page entrance.
     setTimeout(() => {
         fetchGitHubPulse();
-        simulateSpotifyPulse();
-        
-        // Poll Spotify every 3 mins to feel alive
-        setInterval(simulateSpotifyPulse, 180000);
-    }, 1000); // slight delay so the page load animations finish first
+    }, 1000);
 
 }
 
